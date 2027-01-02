@@ -12,7 +12,8 @@ import styles from "./SignInScreen.module.css";
  * requests the sign-in email. Deliberately no signup form and no error detail
  * on a non-allowlisted email (SPEC.md "Identity") — the confirmation copy is
  * the same either way, since `auth.config.ts`'s `sendMagicLink` silently
- * drops mail to an unlisted address rather than surfacing an error.
+ * drops mail to an unlisted address rather than surfacing an error. The
+ * "nothing after a minute" hint is likewise shown for every address.
  *
  * The email carries a magic link *and* a 6-digit code (issue #157,
  * ADR-0019). Once it is sent, this screen turns into a code form: an
@@ -122,7 +123,12 @@ export function SignInScreen() {
 
           {awaitingCode ? (
             <form onSubmit={handleCodeSubmit} className={styles.form}>
-              <Callout tone="info" title="Check your email" role="status">
+              <Callout
+                tone="info"
+                title="Check your email"
+                role="status"
+                footnote="Nothing after a minute? Check your spam folder, and that this is the address registered with WhoCares."
+              >
                 {standalone
                   ? `If ${email} is a WhoCares account, we sent it a 6-digit code. Enter it here — the link in the email opens in your browser, not in this app.`
                   : `If ${email} is a WhoCares account, we sent it a sign-in link and a code.`}

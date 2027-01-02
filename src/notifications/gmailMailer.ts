@@ -12,6 +12,7 @@
  */
 
 import { createTransport } from "nodemailer";
+import type { SentMessageInfo } from "nodemailer/lib/smtp-transport";
 import type { EmailMessage, Mailer } from "@/domain";
 
 export interface GmailMailerConfig {
@@ -32,8 +33,9 @@ export function createGmailMailer(config: GmailMailerConfig | null): Mailer | nu
 
   return {
     async send(message: EmailMessage): Promise<void> {
+      let info: SentMessageInfo;
       try {
-        await transport.sendMail({
+        info = await transport.sendMail({
           // A display name, not just the bare address — Gmail SMTP requires
           // the address half to match the authenticated account, but the
           // "WhoCares" name is still ours to set (the previous Resend
@@ -49,6 +51,13 @@ export function createGmailMailer(config: GmailMailerConfig | null): Mailer | nu
         const reason = error instanceof Error ? error.message : String(error);
         throw new Error(`Gmail SMTP send failed: ${reason}`);
       }
+      // Accepted is not delivered — spam filing or a later bounce happens past
+      // this point (issue #213). These two fields let the operator find the
+      // mail; never log `info` whole, its `envelope` carries the recipient.
+      console.info("Gmail SMTP accepted mail", {
+        messageId: info.messageId,
+        response: info.response,
+      });
     },
   };
 }
