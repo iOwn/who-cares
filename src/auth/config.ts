@@ -38,9 +38,20 @@ import {
   requireEnv,
   requireGmailConfig,
 } from "./env";
+import { maskEmail } from "./maskEmail";
 import { signInMail } from "./signInMail";
 
 const passkeyRp = getPasskeyRelyingParty();
+
+/**
+ * Makes an allowlist drop visible to the operator (issue #213) — and only to
+ * them: the client's response is the same as for a registered address. `error`
+ * rather than `info` on purpose: Vercel keeps error groups for 7 days, plain
+ * logs for 1 hour (docs/notifications.md "Sign-in mail doesn't arrive").
+ */
+function logAllowlistDrop(email: string): void {
+  console.error("Sign-in mail dropped: address not on the allowlist", maskEmail(email));
+}
 
 export const db = createNeonDatabase(requireEnv("DATABASE_URL"));
 
@@ -161,8 +172,9 @@ export const auth = betterAuth({
     magicLink({
       async sendMagicLink({ email, url }): Promise<void> {
         if (!isAllowlistedEmail(email, getAllowlistedEmails())) {
-          // Silently drop rather than error: don't confirm-by-error which
+          // Drop without telling the client: don't confirm-by-error which
           // emails are registered (SPEC.md "Identity" — no invite flow).
+          logAllowlistDrop(email);
           return;
         }
         // `auth` inside its own initializer: legal — this runs per request,
@@ -200,7 +212,10 @@ export const auth = betterAuth({
        * rate limit.
        */
       async sendVerificationOTP({ email, otp }): Promise<void> {
-        if (!isAllowlistedEmail(email, getAllowlistedEmails())) return;
+        if (!isAllowlistedEmail(email, getAllowlistedEmails())) {
+          logAllowlistDrop(email);
+          return;
+        }
         await gmailMailer.send({ to: email, ...signInMail({ otp }) });
       },
     }),

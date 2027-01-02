@@ -160,6 +160,25 @@ adapter, not at the recipient.
 address, so a preview deploy stays signable-in by hand. The `overrides`
 argument also still wins, so unit tests are unaffected.
 
+## Sign-in mail doesn't arrive
+
+Three cases look alike from the outside; only the first shows the member an
+error. Vercel's **runtime errors** stay queryable for 7 days, plain **runtime
+logs** for 1 hour (Hobby plan) — for the last case, have the member retry while
+you watch.
+
+| Case | Member sees | Where it is visible |
+| --- | --- | --- |
+| **Send failed** — Gmail refused the login (`535`, usually a bad or revoked App Password) or the connection failed | "Something went wrong sending the link" | Runtime error `Gmail SMTP send failed: …` |
+| **Allowlist drop** — the typed address is neither `ALLOWED_MEMBER_A_EMAIL` nor `ALLOWED_MEMBER_B_EMAIL` (typo, alias, other account) | "Check your email" | Runtime error `Sign-in mail dropped: address not on the allowlist`, with the address masked (`a***@example.com`) |
+| **Accepted, not delivered** — Gmail took the mail, then it was filed as spam or bounced | "Check your email" | Runtime log `Gmail SMTP accepted mail` with `messageId` and the SMTP `response`; a bounce ("Mail Delivery Subsystem") lands in the `GMAIL_USER` inbox |
+
+The screen never says which of the last two it was: that would reveal which
+addresses are registered (SPEC.md "Identity"). The acceptance line is logged for
+**every** mail, notifications included, and names no recipient — match it by
+time, then look for the mail in the `GMAIL_USER` Sent folder (Gmail search:
+`rfc822msgid:<messageId>`) and check the member's spam folder and filters.
+
 ## Web push delivery (issue #90, ADR-0013)
 
 The server pipeline above is channel-agnostic; delivery to a browser needs a
